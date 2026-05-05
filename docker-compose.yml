@@ -1,0 +1,56 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: airline_mysql
+    environment:
+      MYSQL_DATABASE: airline_reservation
+      MYSQL_USER: airline_user
+      MYSQL_PASSWORD: airline_password
+      MYSQL_ROOT_PASSWORD: root_password
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "airline_user", "-p${MYSQL_PASSWORD}"]
+      timeout: 20s
+      retries: 10
+      start_period: 40s
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: airline_backend
+    environment:
+      ConnectionStrings__AirlineReservation: "Server=mysql;Port=3306;Database=airline_reservation;User=airline_user;Password=airline_password;TreatTinyAsBoolean=true;"
+      Cors__AllowedOrigin: "http://localhost:4200"
+      ASPNETCORE_ENVIRONMENT: Production
+    ports:
+      - "5080:5080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - airline_network
+
+  frontend:
+    build:
+      context: ./frontend/airline-reservation-ui
+      dockerfile: Dockerfile
+    container_name: airline_frontend
+    ports:
+      - "4200:80"
+    depends_on:
+      - backend
+    networks:
+      - airline_network
+
+networks:
+  airline_network:
+    driver: bridge
+
+volumes:
+  mysql_data:
